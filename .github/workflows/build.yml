@@ -11,6 +11,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
       - uses: actions/checkout@v4
 
@@ -19,24 +22,22 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
-
-      - name: SDK licenses and packages
-        shell: bash
+      - name: Configure SDK + packages
         run: |
-          set +o pipefail
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
-
-      - name: Write local.properties
-        run: echo "sdk.dir=${ANDROID_HOME}" > local.properties
+          set +e
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f | head -n 1)
+          echo "sdkmanager=$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" || true
+          ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
 
       - name: Install Gradle 8.9
         run: |
           cd /tmp
           curl -sLO https://services.gradle.org/distributions/gradle-8.9-bin.zip
           unzip -q gradle-8.9-bin.zip
-          echo "/tmp/gradle-8.9/bin" >> $GITHUB_PATH
+          echo "/tmp/gradle-8.9/bin" >> "$GITHUB_PATH"
 
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon --stacktrace
