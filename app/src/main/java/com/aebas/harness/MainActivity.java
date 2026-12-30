@@ -131,16 +131,50 @@ public class MainActivity extends Activity {
 
     private void launchNative(String mode) {
         pendingMode = mode;
+        L("\n--- starting native service mode=" + mode + " ---");
+        out.setText(sb.toString());
         try {
-            Intent i = new Intent(this, NativeActivity.class);
+            Intent i = new Intent(this, NativeService.class);
             i.putExtra("mode", mode);
-            startActivityForResult(i, nativeRequest);
+            startService(i);
         } catch (Throwable t) {
-            L("\n=== NATIVE MODE " + mode + " LAUNCH ERR: " + t + " ===");
+            L("=== NATIVE MODE " + mode + " START ERR: " + t + " ===");
             out.setText(sb.toString());
+            return;
         }
+        final android.os.Handler h = new android.os.Handler(getMainLooper());
+        final int[] attempts = {0};
+        final String m = mode;
+        Runnable r = new Runnable() {
+            @Override public void run() {
+                java.io.File dir = getExternalFilesDir(null);
+                java.io.File f = dir == null ? null : new java.io.File(dir, "native_out_" + m + ".txt");
+                if (f != null && f.exists() && f.length() > 0) {
+                    try {
+                        java.io.FileInputStream fis = new java.io.FileInputStream(f);
+                        byte[] buf = new byte[(int) f.length()];
+                        int rd = fis.read(buf);
+                        fis.close();
+                        L(new String(buf, 0, rd, "UTF-8"));
+                        f.delete();
+                        out.setText(sb.toString());
+                    } catch (Throwable t) {
+                        L("read ERR=" + t);
+                        out.setText(sb.toString());
+                    }
+                    return;
+                }
+                attempts[0]++;
+                if (attempts[0] < 60) {
+                    h.postDelayed(this, 500);
+                } else {
+                    L("\n=== native service mode=" + m + " produced no output (crashed or timeout) ===");
+                    out.setText(sb.toString());
+                }
+            }
+        };
+        h.postDelayed(r, 300);
     }
-
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
