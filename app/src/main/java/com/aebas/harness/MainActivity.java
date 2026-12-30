@@ -27,6 +27,7 @@ import android.widget.TextView;
 
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.FileReader;
 import java.io.InputStreamReader;
@@ -36,13 +37,15 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 public class MainActivity extends Activity {
 
     private TextView out;
     private final StringBuilder sb = new StringBuilder();
-    private String pendingMode = "";
-    private int nativeRequest = 42;
 
     private final String[] FAKE_GPS = {
         "com.gsmartstudio.fakegps","com.imyfone.anytoandroid","com.locachange.locachange",
@@ -71,30 +74,44 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         ensurePermissions();
 
-        LinearLayout ll = new LinearLayout(this);
-        ll.setOrientation(LinearLayout.VERTICAL);
-        int p = 20;
-        ll.setPadding(p, p, p, p);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        int p = 16;
+        root.setPadding(p, p, p, p);
 
-        Button bJava = new Button(this); bJava.setText("1. Run Java Checks");
-        Button bSnap = new Button(this); bSnap.setText("2. Native Snapshot");
-        Button bMeta = new Button(this); bMeta.setText("3. Native Metadata");
-        Button bAes  = new Button(this); bAes.setText("4. Native AESCrypt2");
-        Button bAll  = new Button(this); bAll.setText("5. Run Java + All Native");
-        Button bExp  = new Button(this); bExp.setText("6. Export Report (.txt)");
+        Button bJava = new Button(this); bJava.setText("1. Java");
+        Button bSnap = new Button(this); bSnap.setText("2. Snapshot");
+        Button bMeta = new Button(this); bMeta.setText("3. Metadata");
+        Button bAes  = new Button(this); bAes.setText("4. AES");
+        Button bAll  = new Button(this); bAll.setText("5. All");
+        Button bExp  = new Button(this); bExp.setText("6. Export");
 
-        ll.addView(bJava); ll.addView(bSnap); ll.addView(bMeta);
-        ll.addView(bAes);  ll.addView(bAll);  ll.addView(bExp);
+        LinearLayout row1 = new LinearLayout(this);
+        row1.setOrientation(LinearLayout.HORIZONTAL);
+        row1.addView(bJava, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        row1.addView(bSnap, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        row1.addView(bMeta, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        root.addView(row1);
+
+        LinearLayout row2 = new LinearLayout(this);
+        row2.setOrientation(LinearLayout.HORIZONTAL);
+        row2.addView(bAes, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        row2.addView(bAll, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        row2.addView(bExp, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        root.addView(row2);
 
         out = new TextView(this);
         out.setTextSize(11f);
         out.setTypeface(android.graphics.Typeface.MONOSPACE);
         out.setTextIsSelectable(true);
-        ll.addView(out);
 
         ScrollView sv = new ScrollView(this);
-        sv.addView(ll);
-        setContentView(sv);
+        sv.addView(out);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
+        root.addView(sv, lp);
+
+        setContentView(root);
 
         bJava.setOnClickListener(v -> {
             sb.setLength(0);
@@ -130,7 +147,6 @@ public class MainActivity extends Activity {
     }
 
     private void launchNative(String mode) {
-        pendingMode = mode;
         L("\n--- starting native service mode=" + mode + " ---");
         out.setText(sb.toString());
         try {
@@ -151,42 +167,27 @@ public class MainActivity extends Activity {
                 java.io.File f = dir == null ? null : new java.io.File(dir, "native_out_" + m + ".txt");
                 if (f != null && f.exists() && f.length() > 0) {
                     try {
-                        java.io.FileInputStream fis = new java.io.FileInputStream(f);
+                        FileInputStream fis = new FileInputStream(f);
                         byte[] buf = new byte[(int) f.length()];
                         int rd = fis.read(buf);
                         fis.close();
-                        L(new String(buf, 0, rd, "UTF-8"));
-                        f.delete();
+                        String txt = new String(buf, 0, rd, "UTF-8");
+                        int idx = sb.indexOf("\n--- native file content ---\n");
+                        if (idx >= 0) sb.setLength(idx);
+                        L("\n--- native file content ---\n" + txt);
                         out.setText(sb.toString());
-                    } catch (Throwable t) {
-                        L("read ERR=" + t);
-                        out.setText(sb.toString());
-                    }
-                    return;
+                    } catch (Throwable t) { }
                 }
                 attempts[0]++;
-                if (attempts[0] < 60) {
+                if (attempts[0] < 40) {
                     h.postDelayed(this, 500);
                 } else {
-                    L("\n=== native service mode=" + m + " produced no output (crashed or timeout) ===");
+                    L("\n=== native poll done (mode=" + m + ") ===");
                     out.setText(sb.toString());
                 }
             }
         };
         h.postDelayed(r, 300);
-    }
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != nativeRequest) return;
-        if (resultCode == RESULT_OK && data != null) {
-            String txt = data.getStringExtra("out");
-            if (txt == null) txt = "(native returned null)";
-            L("\n" + txt);
-        } else {
-            L("\n=== NATIVE MODE " + pendingMode + " CRASHED IN ISOLATED PROCESS (no output) ===");
-        }
-        out.setText(sb.toString());
     }
 
     private void L(String s) { sb.append(s).append('\n'); }
@@ -201,6 +202,7 @@ public class MainActivity extends Activity {
             default: return "unknown(" + mode + ")";
         }
     }
+
     private String prop(String k) {
         String v = null;
         try {
@@ -256,11 +258,44 @@ public class MainActivity extends Activity {
                     boolean mock = Build.VERSION.SDK_INT >= 31 ? loc.isMock() : loc.isFromMockProvider();
                     L(prov + ": lat=" + loc.getLatitude() + " lon=" + loc.getLongitude()
                             + " acc=" + loc.getAccuracy() + " isMock=" + mock
-                            + " ageMs=" + ((System.currentTimeMillis() - loc.getElapsedRealtimeNanos() / 1000000L))
+                            + " ageMs=" + (System.currentTimeMillis() - loc.getElapsedRealtimeNanos() / 1000000L)
                             + " extras=" + (loc.getExtras() == null ? "null" : loc.getExtras().keySet()));
                 } catch (Throwable t) { L(prov + " ERR=" + t); }
             }
         } catch (Throwable t) { L("location ERR=" + t); }
+
+        // live location request via getCurrentLocation (API 30+)
+        try {
+            LocationManager lm2 = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+            final Location[] latest = {null};
+            final CountDownLatch latch = new CountDownLatch(1);
+            final ExecutorService exec = Executors.newFixedThreadPool(4);
+            for (String prov : lm2.getAllProviders()) {
+                try {
+                    lm2.getCurrentLocation(prov, new android.os.CancellationSignal(), exec, loc -> {
+                        if (loc != null) {
+                            synchronized (latest) {
+                                if (latest[0] == null || loc.getElapsedRealtimeNanos() > latest[0].getElapsedRealtimeNanos())
+                                    latest[0] = loc;
+                            }
+                            latch.countDown();
+                        }
+                    });
+                } catch (Throwable ignored) {}
+            }
+            try { latch.await(2000, TimeUnit.MILLISECONDS); } catch (Throwable ignored) {}
+            exec.shutdownNow();
+            Location loc = latest[0];
+            if (loc != null) {
+                boolean mock = Build.VERSION.SDK_INT >= 31 ? loc.isMock() : loc.isFromMockProvider();
+                L("live: lat=" + loc.getLatitude() + " lon=" + loc.getLongitude()
+                        + " acc=" + loc.getAccuracy() + " isMock=" + mock
+                        + " provider=" + loc.getProvider()
+                        + " extras=" + (loc.getExtras() == null ? "null" : loc.getExtras().keySet()));
+            } else {
+                L("live: no fix within 2s");
+            }
+        } catch (Throwable t) { L("live ERR=" + t); }
 
         try {
             WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
