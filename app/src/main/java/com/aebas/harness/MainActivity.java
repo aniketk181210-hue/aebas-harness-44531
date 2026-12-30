@@ -157,6 +157,16 @@ public class MainActivity extends Activity {
 
     private void L(String s) { sb.append(s).append('\n'); }
 
+    private String appOpModeName(int mode) {
+        switch (mode) {
+            case AppOpsManager.MODE_ALLOWED: return "allowed";
+            case AppOpsManager.MODE_IGNORED: return "ignored";
+            case AppOpsManager.MODE_ERRORED: return "errored";
+            case AppOpsManager.MODE_DEFAULT: return "default";
+            case AppOpsManager.MODE_FOREGROUND: return "foreground";
+            default: return "unknown(" + mode + ")";
+        }
+    }
     private String prop(String k) {
         String v = null;
         try {
@@ -165,7 +175,7 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) {}
         if (v == null || v.startsWith("ERR")) {
             try {
-                Process p = Runtime.getRuntime().exec(new String[]{"getprop", k});
+                java.lang.Process p = Runtime.getRuntime().exec(new String[]{"getprop", k});
                 BufferedReader br = new BufferedReader(new InputStreamReader(p.getInputStream()));
                 v = br.readLine();
                 br.close();
@@ -198,7 +208,7 @@ public class MainActivity extends Activity {
         try {
             AppOpsManager ao = (AppOpsManager) getSystemService(Context.APP_OPS_SERVICE);
             int m = ao.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_MOCK_LOCATION, Process.myUid(), getPackageName());
-            L("mock_appop=" + AppOpsManager.modeToName(m));
+            L("mock_appop=" + appOpModeName(m));
         } catch (Throwable t) { L("mock_appop ERR=" + t); }
 
         L("\n=== LOCATION ===");
