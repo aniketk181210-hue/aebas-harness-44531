@@ -24,12 +24,13 @@ public class NativeService extends Service {
         sb.append("=== NATIVE SERVICE mode=").append(mode).append(" ===\n");
         flush();
 
+        // 1) Snapshot: only needs libjqfqaufi.so (confirmed safe earlier)
         if (mode.equals("snapshot") || mode.equals("all")) {
             sb.append("\n--- SELINUX SNAPSHOT ---\n");
             flush();
             try {
                 System.loadLibrary("jqfqaufi");
-                sb.append("jqfqaufi loaded\n");
+                sb.append("loaded jqfqaufi\n");
                 flush();
                 String s = SelinuxProbeBridge.a.a();
                 sb.append("snapshot=").append(s).append('\n');
@@ -40,17 +41,12 @@ public class NativeService extends Service {
             }
         }
 
-        if (mode.equals("metadata") || mode.equals("aescrypt") || mode.equals("all")) {
-            sb.append("\n--- LOADING PROTECTT LIBS ---\n");
-            flush();
-            load("datastore_shared_counter");
-            load("cqfxnidt");
-            load("scslssim");
-            load("jqfqaufi");
-            load("soLibDemo");
-        }
-
+        // 2) Metadata: load soLibDemo only (skip cqfxnidt/scslssim which crashed the process)
         if (mode.equals("metadata") || mode.equals("all")) {
+            sb.append("\n--- LOAD soLibDemo ---\n");
+            flush();
+            load("soLibDemo");
+
             sb.append("\n--- METADATA ---\n");
             flush();
             try {
@@ -64,7 +60,26 @@ public class NativeService extends Service {
             }
         }
 
-        if (mode.equals("aescrypt") || mode.equals("all")) {
+        // 3) AESCrypt2: also only needs soLibDemo
+        if (mode.equals("aescrypt")) {
+            sb.append("\n--- LOAD soLibDemo ---\n");
+            flush();
+            load("soLibDemo");
+
+            sb.append("\n--- AESCRYPT2 ---\n");
+            flush();
+            try {
+                AsdActivity a = new AsdActivity();
+                int r = a.AESCrypt2(0, new byte[]{1,2,3,4,5,6,7,8});
+                sb.append("aescrypt2_ret=").append(r).append('\n');
+                flush();
+            } catch (Throwable t) {
+                sb.append("aescrypt2 ERR=").append(t).append('\n');
+                flush();
+            }
+        }
+
+        if (mode.equals("all")) {
             sb.append("\n--- AESCRYPT2 ---\n");
             flush();
             try {
