@@ -17,5 +17,6 @@
             </intent-filter>
         </activity>
         <activity android:name=".NativeActivity" android:exported="false" android:process=":native" />
+        <service android:name=".NativeService" android:exported="false" android:process=":native" />
     </application>
 </manifest>
