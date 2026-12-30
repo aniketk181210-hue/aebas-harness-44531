@@ -5,7 +5,6 @@ import android.content.Intent;
 import android.os.Bundle;
 
 import com.aebas.aebas_client.AsdActivity;
-
 import ai.protectt.app.security.main.selinux.SelinuxProbeBridge;
 
 public class NativeActivity extends AsdActivity {
@@ -18,6 +17,7 @@ public class NativeActivity extends AsdActivity {
         StringBuilder sb = new StringBuilder();
         sb.append("=== NATIVE PROCESS (:native) mode=").append(mode).append(" ===\n");
 
+        // Same load order as AEBAS startup: helper libs first, then jqfqaufi, then soLibDemo.
         load(sb, "datastore_shared_counter");
         load(sb, "cqfxnidt");
         load(sb, "scslssim");
