@@ -212,7 +212,7 @@ public class MainActivity extends Activity {
                     boolean mock = Build.VERSION.SDK_INT >= 31 ? loc.isMock() : loc.isFromMockProvider();
                     L(prov + ": lat=" + loc.getLatitude() + " lon=" + loc.getLongitude()
                             + " acc=" + loc.getAccuracy() + " isMock=" + mock
-                            + " ageMs=" + loc.getElapsedRealtimeAgeMillis()
+                            + " ageMs=" + ((System.currentTimeMillis() - loc.getElapsedRealtimeNanos() / 1000000L))
                             + " extras=" + (loc.getExtras() == null ? "null" : loc.getExtras().keySet()));
                 } catch (Throwable t) { L(prov + " ERR=" + t); }
             }
